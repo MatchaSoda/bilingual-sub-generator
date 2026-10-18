@@ -710,6 +710,10 @@ large-v3 的内存（cpu/int8、beam 5、词级时间戳、VAD，同一条 654 �
 - **10-19 00:40 按用户决定把 OrbStack VM 调到 12 GB**（`orbctl config set memory_mib 12288` 后 `orbctl stop; orbctl start`，
   所有容器跟着重启，之后要用新镜像重建 web / mover）。调完同一条视频在生产里整条流水线跑通：entry_cli 的 `VmHWM` 7.3 GB、
   `oom_kill` 0，成片 1920x1080，投稿 BV1DcnV6rEpV。注意整条流水线的峰值比单测转写（6.2 GB）还高，8 GB 的 VM 一定不够。
+- **01:50 又按用户决定降到 10 GB**（显示 9.77 GiB）。12 GB 时 Mac（16 GB）只剩约 4 GB，补投两条长视频期间 macOS 报过一次内存压力警告，
+  Claude 桌面端白屏；OrbStack 用过的内存也不会立刻还给 macOS（mover 空闲后 OrbStack Helper 仍占 2.2 GB + 压缩 1.2 GB）。
+  10 GB 下实测：nFEGCC8g1p8 只跑转写峰值 6.05 GB、没用 swap、`oom_kill` 0；§6 探针 3/3 1080p。整条流水线峰值 7.3 GB，
+  加 immich 等约 1 GB，余量约 1.5 GB。再出现 -9 先看这里，别直接调回 12 GB，用户的桌面也要用内存。
 
 **OOM 的连带后果：/tmp 泄漏。** PO Token 插件（yt-dlp-getpot-wpc → nodriver）在 TMPDIR 里建 Chromium profile：
 - 每次 yt-dlp 运行都会漏一个空的 `uc_*`：插件的 `is_available()` 和每次取 token 都 new 一个 nodriver `Config`，

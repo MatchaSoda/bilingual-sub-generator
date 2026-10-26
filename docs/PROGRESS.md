@@ -1,11 +1,17 @@
 # 当前进展 (PROGRESS)
 
 > 每次改动后更新这里。下一个接手的人 / AI 只看这个文件判断现状。
-> 最后更新：2026-10-19
+> 最后更新：2026-10-26
 
 ---
 
 ## 现在的状态
+
+**10-26 晚：代理断过一会，重启了 web / mover；同时换了 YouTube cookies。**
+- 重启后 Xvfb 正常、经代理到 YouTube 200，第一条下载 1920x1080，之后照常投稿（BV1GnnZ6qEHo）。
+- 日志里 48 小时内有 33 次 `cookies are no longer valid`（RUNBOOK §5.2 第二种根因，10-07 那份会话已被作废，下载全靠 PO token 撑着）。
+  用户在 Mac mini 上用全新的临时 Chrome 配置登录，按 RUNBOOK §2 的 macOS 做法导出：LOGIN_INFO 与旧的不同，一方认证组齐全。
+  旧文件备份为 `userdata/cookies.txt.bak-20261026`。mover 容器里 §6 探针 5/5 `399(1080) + 251`，`no longer valid` 0 次。不用重启（每次下载重新复制）。
 
 **10-19 凌晨：自动搬运从 10-17 19:28 起没有再投出任何视频，mover 容器 /tmp 漏到 25.9 GB。根因是 VM 内存不够，已修复并部署**（RUNBOOK §5.15）。
 - 10-13 17:10 起固定几条新闻每次在 large-v3 转写的同一秒被 VM 全局 OOM 杀掉（和时长无关，8 分钟的也死）（-9，451 次）。失败不写 history，它们每轮排最前、

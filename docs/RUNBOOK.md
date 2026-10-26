@@ -81,6 +81,21 @@ sed 's/\r$//' /mnt/c/Users/<user>/Downloads/cookies.txt > cookies.txt
 chmod 600 cookies.txt
 ```
 
+Mac mini 上不用扩展（10-26 实测）：用一个全新的 Chrome 配置目录代替无痕窗口，登录后退出这个实例，再用 yt-dlp 从配置目录读出
+cookie。读的时候 macOS 可能弹钥匙串授权（Chrome Safe Storage）。配置目录用完就删，别再用它打开 YouTube：
+
+```bash
+P=<临时目录>/yt-login-profile
+open -na "Google Chrome" --args --user-data-dir=$P --no-first-run --proxy-server=http://127.0.0.1:7897 \
+  "https://accounts.google.com/ServiceLogin?service=youtube&continue=https://www.youtube.com/"
+# 用户登录后退出这个实例（⌘Q 或 kill -TERM 它的主进程，cookie 才会落盘），然后在任意装了 yt-dlp 的 venv 里：
+python3 -I -c 'import sys; from yt_dlp.cookies import extract_cookies_from_browser as e
+j=e("chrome", profile=sys.argv[1]); j.filename=sys.argv[2]; j.save(ignore_discard=True, ignore_expires=True)' \
+  "$P/Default" new-cookies.txt
+```
+
+这样导出的文件只有那个配置里的几十条 cookie（约 8 KB，旧的整浏览器导出约 20 KB），这是正常的，下面的校验照样要过。
+
 **校验是否合格**——三条都要过：
 
 ```bash

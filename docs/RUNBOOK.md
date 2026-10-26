@@ -699,7 +699,7 @@ docker compose run --rm -T setup bash -c '/app/venv/bin/python3 /app/scripts/rep
 - 标题里的人名（硤合）两个模型都没认对。
 
 **用户的要求：这类提示词千万不能用。** 丢内容和乱码都是静默的，不报错。标点不全由分段兜住（MeCab + 停顿，
-`segment_optimizer.py`），人名交给 §5.12 的纠错，它会参考标题和简介。新闻搬运要的是准确，不是速度，模型用 large-v3（10-11 起）。
+`segment_optimizer.py`），人名交给 §5.12 的纠错，它会参考标题和简介。新闻搬运要的是准确，不是速度，模型用 large-v3（10-11 起）；10-26 起用户为省内存改回 large-v3-turbo（§5.15）。
 
 ### 5.15 `CLI 失败 (Code -9)`，以及 mover 容器 /tmp 涨到几十 GB
 
@@ -721,7 +721,8 @@ large-v3 的内存（cpu/int8、beam 5、词级时间戳、VAD，同一条 654 �
 - 转写中平台期约 4.4 GB；末尾约 30 秒冒一个约 +2 GB 的尖峰，RSS 加 swap 合计 6.7–8 GB。尖峰两次都在，猜测是音频尾部的温度回退
   解码，和内容有关，所以总是同一批视频死。`ps` 看到的 RSS 很平，因为多出来的都被挤进了 zram，要看 `/proc/<pid>/status` 的 `VmSwap`。
 - `MALLOC_ARENA_MAX=2`（10-19 起写在 compose 里）把平台期压到约 3.8 GB、峰值压到约 6.2 GB，耗时 312 → 322 秒。只靠它不够。
-- 真正的限制是 VM 大小。turbo 小得多，但用户要求搬运用 large-v3（§5.14），不要为省内存换模型，先问用户。
+- 真正的限制是 VM 大小。turbo 小得多。当时用户要求搬运用 large-v3（§5.14）；**10-26 用户决定改回 `large-v3-turbo`**，
+  要给别的服务留内存（只改了 config.json 的 `processing.whisper_model`，换回 large-v3 前先确认 VM 余量）。
 - **10-19 00:40 按用户决定把 OrbStack VM 调到 12 GB**（`orbctl config set memory_mib 12288` 后 `orbctl stop; orbctl start`，
   所有容器跟着重启，之后要用新镜像重建 web / mover）。调完同一条视频在生产里整条流水线跑通：entry_cli 的 `VmHWM` 7.3 GB、
   `oom_kill` 0，成片 1920x1080，投稿 BV1DcnV6rEpV。注意整条流水线的峰值比单测转写（6.2 GB）还高，8 GB 的 VM 一定不够。

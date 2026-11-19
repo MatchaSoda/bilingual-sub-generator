@@ -32,10 +32,12 @@ class YouTubeMediaDownloader:
             'keepvideo': True,
             'socket_timeout': 30,
             'retries': 10,
-            # mweb 是唯一同时支持 cookies 和 GVS PO Token 的客户端。改这行、或往这个 dict 里
-            # 加 'nocheckcertificate' 之前，先读 docs/RUNBOOK.md §5.3 —— 那里有客户端取舍
-            # 矩阵，以及为什么这些错法都是静默失败（不报错，只是画质掉到 360p）。
-            'extractor_args': {'youtube': {'player_client': ['mweb']}},
+            # 'default' = yt-dlp 当前版本自己维护的客户端组合（2026.10.26 带 cookies 时是
+            # web_embedded / tv_samsung / web，1080p 来自 tv_samsung），跟着 yt-dlp 升级自动换；
+            # mweb 留作兜底。2026-11-19 起 mweb 的 https 格式被 SABR 收走，只写 mweb 会静默掉到 360p。
+            # 改这行、或往这个 dict 里加 'nocheckcertificate' 之前，先读 docs/RUNBOOK.md §5.3 ——
+            # 那里有客户端取舍矩阵，以及为什么这些错法都是静默失败（不报错，只是画质掉到 360p）。
+            'extractor_args': {'youtube': {'player_client': ['default', 'mweb']}},
         }
 
         # yt-dlp 会把 Set-Cookie 响应写回 cookiefile，YouTube 风控时返回的匿名 Set-Cookie

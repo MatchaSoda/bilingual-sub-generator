@@ -7,7 +7,7 @@
 
 ## 现在的状态
 
-**11-20 凌晨：11-19 16:10 起自动投稿全是 640x360（12 条）。原因是 YouTube 把 mweb 的 https 格式改成了 SABR-only，修复已做好、未部署**（RUNBOOK §5.3 第六条）。
+**11-20 凌晨：11-19 16:10 起自动投稿全是 640x360（12 条）。原因是 YouTube 把 mweb 的 https 格式改成了 SABR-only，01:41 已修复并部署**（RUNBOOK §5.3 第六条）。
 - 11-18 23:56 最后一条 1080p（`399+251`）；11-19 16:11 起每条都是 `Some mweb client https formats have been skipped as they are missing a URL ... SABR-only`
   → `Downloading 1 format(s): 18`。Xvfb（11-16 23:41 起一直在）、PO Token、cookies 都正常，不是 10-08 那次的问题。
 - 一次性容器实测（`--rm -m 1g`，userdata 只读）：yt-dlp 2026.08.19 下 mweb / default 都是 18；升到 2026.10.26 后 mweb 仍是 18，
@@ -15,12 +15,13 @@
 - 改动：`player_client` 从 `['mweb']` 改成 `['default', 'mweb']`（`media_downloader.py`、向导自检）；RUNBOOK §5.3 矩阵、第六条、§6 探针（多打印客户端）。
   新镜像（`docker compose build --build-arg YTDLP_REFRESH=...`，不带 `--pull`，只有 yt-dlp 层和代码层重跑）已打成 `:latest`，
   289 个测试通过，用新镜像跑 §6 探针 5/5 `399(1080) + 251  c=TVHTML5`。
+- **01:41 部署**（用户同意；mover 空闲、没有任务在跑时 `docker compose --profile automation up -d`）。web / mover 都是 yt-dlp 2026.10.26，
+  Xvfb 正常，mover 第一轮扫描正常（300 个、无新视频）。mover 容器里 §6 探针 5/5 `399(1080) + 251  c=TVHTML5`
+  （另有 HHce44XNgA8 已被频道设为私享，换成同标题重发的 7hIRDAkjTAg）。还没等到部署后的第一条真实下载。
+- 用户决定：低于 720p 就失败的那道闸**先不加**（11-20）。
 - **没做，等用户：**
-  - 部署：线上 web / mover 还是旧镜像 a257bfea（yt-dlp 2026.08.19），下一条自动投稿仍会是 360p。部署 = mover 睡着、没有任务在跑时
-    `export PUID=$(id -u) PGID=$(id -g); docker compose --profile automation up -d`，然后看第一条真实下载的 format。
   - 12 条 360p 稿件要不要按 §7「换源」换成 1080p（`scripts/replace_bili_video.py`）：BV1wnsb6UEzv、BV1GZst6eEn6、BV1Vost6NEFR、BV1uSsh6qExH、
     BV1SSsh6iELz、BV1DUsh6TEoA、BV1TVsh6wE8d、BV1cssh69EEd、BV1AWsh6sEXX、BV1jQs86jEmF、BV1GNsh6qEpe、BV1Ubs86wEjB。
-  - 10-08 就留着的那道闸：下载到的视频低于 720p 就让这一条失败、下一轮重试，而不是投出去。这是第二次静默投 360p。
   - `requirements.txt` 的下限还是 `yt-dlp>=2026.7.4`，没改：改了会让装依赖那一层整个重跑（慢网约 13 分钟）。裸机部署要自己确认 ≥ 2026.10.26。
 
 **10-26 晚：代理断过一会，重启了 web / mover；同时换了 YouTube cookies。**

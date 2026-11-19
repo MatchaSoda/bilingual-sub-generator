@@ -301,7 +301,8 @@ journalctl -u bili-mover --since "2 days ago" | grep -c "no longer valid"   # >0
 |---|---|---|---|
 | `tv_simply` | ❌ | ✅ | 一旦 cookie 是真登录态，yt-dlp 打印 `Skipping client "tv_simply" since it does not support cookies`，只剩 storyboard 图片格式 |
 | `web` | ✅ | ❌ | DASH 全被丢弃，静默退回 360p 的 itag 18 |
-| **`mweb`** | ✅ | ✅ | **当前使用**，完整 DASH，1080p |
+| `mweb` | ✅ | ✅ | 10-07 到 11-18 用它，完整 DASH，1080p。**11-19 起 https 格式被 SABR 收走，只剩 itag 18**（第六条） |
+| **`default` + `mweb`** | ✅ | ✅ | **当前使用（11-20 起）**。`default` 是 yt-dlp 自带的组合，2026.10.26 带 cookies 时为 `web_embedded, tv_samsung, web`，1080p 来自 `tv_samsung`（格式 URL 里 `c=TVHTML5`）；mweb 留作兜底 |
 
 另外一条独立的坑：
 
@@ -343,6 +344,22 @@ Dockerfile 把 `venv/bin` 加进了 PATH。裸机上 `venv/bin/yt-dlp -v` 同样
   ```
 
 **验证重启不能只看服务在线**：要么等一次真实下载、看日志里的 format，要么跑 §6 的探针（期望 `399(1080) + 251(audio)`）。
+
+**第六条（2026-11-19，YouTube 改了 mweb）**：11-19 16:10 起自动投稿全是 640x360，到 11-20 凌晨发现时已经投了 12 条。
+Xvfb、PO Token、cookies 都正常，只是 YouTube 把 mweb 客户端的 https 格式改成了 SABR-only 流（yt-dlp issue #12482）。
+
+- 日志：PO Token 照常 `Minting gvs PO Token for mweb`、不报错，紧接着
+  `Some mweb client https formats have been skipped as they are missing a URL. YouTube may have enabled the SABR-only streaming experiment`，
+  然后 `Downloading 1 format(s): 18`。和第五条的区别：这里没有 `PO Token which was not provided`。
+- 当时的 yt-dlp 2026.08.19 换哪个客户端都不行（mweb / default 都是 18，`web_safari` 只剩图片，`tv` 报 `The page needs to be reloaded`）。
+  升到 2026.10.26 后 mweb 仍然是 18，`default` 拿到 `399(1080) + 251`，来自 `tv_samsung`。所以两样都要：升级 yt-dlp，
+  且不再只写 mweb。
+- 现在是 `player_client: ['default', 'mweb']`：跟着 yt-dlp 的默认组合走，YouTube 再改时 `./docker-start.sh update` 升级 yt-dlp 往往就够了；
+  mweb 万一恢复也还能用。代价是每条多取一次 mweb 的 PO Token，约 10 秒。
+- 判定：`grep -c "Downloading 1 format(s): 18" userdata/runtime/mover.log` 大于 0，或者对最近成品
+  `ffprobe -show_entries stream=width,height`。先看 `SABR` 还是 `PO Token which was not provided`，前者升级 yt-dlp / 换客户端，后者查 Xvfb / 插件。
+- 处置顺序：在一次性容器里（`docker run --rm -m 1g`，`userdata` 只读挂载）把新版 yt-dlp `pip install --target /tmp/pylib` 装进去、
+  `PYTHONPATH=/tmp/pylib` 跑 §6 探针比较客户端，有结论再 `./docker-start.sh update`。不要 `docker exec` 进生产容器装包。
 
 ### 5.4 B 站投稿失败 `client error (Connect)`
 
@@ -765,20 +782,22 @@ venv/bin/python3 scripts/probe_gemini_routes.py 8     # 每条路径 8 次，打
 
 ```bash
 cd backend && cat > /tmp/probe.py <<'PY'
-import sys, os, shutil, tempfile, yt_dlp
+import sys, os, shutil, tempfile, urllib.parse, yt_dlp
 sys.path.insert(0, os.path.dirname(os.path.abspath('.')) + '/backend')
 from config.settings import HTTP_PROXY, YT_DLP_COOKIES
 vid = sys.argv[1]
+clients = (sys.argv[2] if len(sys.argv) > 2 else 'default,mweb').split(',')   # 默认 = 生产同款
 fd, tmp = tempfile.mkstemp(suffix=".txt"); os.close(fd)
 shutil.copyfile(YT_DLP_COOKIES, tmp)          # 永远用副本，别让 yt-dlp 写回主文件
 cfg = {'format':'bestvideo+bestaudio/best','proxy':HTTP_PROXY,'socket_timeout':30,
-       'extractor_args':{'youtube':{'player_client':['mweb']}},
+       'extractor_args':{'youtube':{'player_client':clients}},
        'skip_download':True,'quiet':True,'no_warnings':True,'cookiefile':tmp}
+client = lambda f: urllib.parse.parse_qs(urllib.parse.urlparse(f.get('url') or '').query).get('c', ['?'])[0]
 try:
     with yt_dlp.YoutubeDL(cfg) as y:
         info = y.extract_info(f"https://www.youtube.com/watch?v={vid}", download=False)
     rf = info.get('requested_formats') or [info]
-    print("OK  " + " + ".join(f"{f.get('format_id')}({f.get('height') or 'audio'})" for f in rf))
+    print("OK  " + " + ".join(f"{f.get('format_id')}({f.get('height') or 'audio'})" for f in rf) + f"  c={client(rf[0])}")
 except Exception as e:
     print("BOT" if "not a bot" in str(e) else f"ERR {str(e)[:80]}")
 finally: os.unlink(tmp)
@@ -786,7 +805,7 @@ PY
 for i in 1 2 3 4 5; do ../venv/bin/python3 /tmp/probe.py <video_id>; done
 ```
 
-期望输出：`OK  399(1080) + 251(audio)`，5/5 全过。
+期望输出：`OK  399(1080) + 251(audio)  c=TVHTML5`，5/5 全过。第二个参数可以换客户端比较，比如 `mweb`、`default`。
 
 **注意**：任何直接调 yt-dlp 的脚本都必须先把 `cookies.txt` 复制到临时文件再用。yt-dlp 会把响应的 `Set-Cookie` 写回 cookiefile，YouTube 风控时返回的是匿名 Set-Cookie，会一点点冲掉主文件里的认证 token。`mover.py:make_cookies_copy()` 和 `media_downloader.py` 都已经这么做了。
 

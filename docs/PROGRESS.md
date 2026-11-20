@@ -19,9 +19,15 @@
   Xvfb 正常，mover 第一轮扫描正常（300 个、无新视频）。mover 容器里 §6 探针 5/5 `399(1080) + 251  c=TVHTML5`
   （另有 HHce44XNgA8 已被频道设为私享，换成同标题重发的 7hIRDAkjTAg）。还没等到部署后的第一条真实下载。
 - 用户决定：低于 720p 就失败的那道闸**先不加**（11-20）。
+- **换源（用户要求，11-20 09:49–11:28）**：12 条里 8 条已按 §7 换成 1080p，BV 号和播放数保留，8 条弹幕都是 0，换前无弹幕可丢。
+  - 换了的：BV1GZst6eEn6、BV1uSsh6qExH、BV1SSsh6iELz、BV1TVsh6wE8d、BV1cssh69EEd、BV1AWsh6sEXX、BV1jQs86jEmF、BV1Ubs86wEjB。
+    每条 B 站读到的时长都和本地一致。11:30 公开页面 7 条已是 1920x1080，BV1Ubs86wEjB 还在审核。
+  - 重新生成：一次性容器（`docker run --rm -m 4g`，和 compose 同样的挂载），从 mover.log 的 `执行命令:` 取原参数，只把 `--output`
+    换到 `data/` 下的临时目录。转写 / 翻译缓存都命中，耗时主要是经代理下载 1080p 原片（41 秒到 24 分钟一条）。旧的 360p 原片是 `.mp4`，
+    1080p 合并出来是 `.webm`，所以不会误用旧下载。`userdata/data` 里这 8 条的本地成品也换成了 1080p，临时目录已删。
+  - 没换的 4 条：BV1wnsb6UEzv、BV1Vost6NEFR、BV1GNsh6qEpe 已被 B 站以「时政内容」**退回**，换源等于重新提交审核，不动；
+    BV1DUsh6TEoA 的原视频 HHce44XNgA8 已被频道设为私享，下载不到（日テレ 以 7hIRDAkjTAg 重发，那条就是 BV1cssh69EEd，已换）。
 - **没做，等用户：**
-  - 12 条 360p 稿件要不要按 §7「换源」换成 1080p（`scripts/replace_bili_video.py`）：BV1wnsb6UEzv、BV1GZst6eEn6、BV1Vost6NEFR、BV1uSsh6qExH、
-    BV1SSsh6iELz、BV1DUsh6TEoA、BV1TVsh6wE8d、BV1cssh69EEd、BV1AWsh6sEXX、BV1jQs86jEmF、BV1GNsh6qEpe、BV1Ubs86wEjB。
   - `requirements.txt` 的下限还是 `yt-dlp>=2026.7.4`，没改：改了会让装依赖那一层整个重跑（慢网约 13 分钟）。裸机部署要自己确认 ≥ 2026.10.26。
 
 **10-26 晚：代理断过一会，重启了 web / mover；同时换了 YouTube cookies。**

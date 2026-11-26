@@ -944,6 +944,7 @@ def scan_channels(config, history, cutoff):
             if max_uploads and uploads_this_cycle >= max_uploads:
                 print(f"⏸️ 本轮处理已达上限 ({max_uploads})，停止扫描剩余视频，留到下一轮")
                 break
+            last_skip = None
             if entry['id'] in history:
                 last_skip = store.find_skip(PATHS, entry['id'])
                 if not store.gave_up_retry_ready(last_skip):
@@ -1003,9 +1004,12 @@ def scan_channels(config, history, cutoff):
                     stats["failed"] += 1
                     attempts = store.record_failure(PATHS, entry['id'])
                     if attempts >= store.MAX_AUTO_ATTEMPTS:
-                        # history 负责避免每轮重复处理；gave_up 记录到期后会重新进入自动流程。
-                        skip(entry, "gave_up", f"🛑 已失败 {attempts} 次，冷却 1 小时后自动重试: {entry['title']}",
-                             attempts=attempts, error=result.get("error"))
+                        # 沿用首次 gave_up 的截止时间，后续失败不能延长 1 天恢复窗口。
+                        retry_deadline = store.gave_up_retry_deadline(last_skip)
+                        if retry_deadline is None:
+                            retry_deadline = time.time() + store.GAVE_UP_RETRY_WINDOW_SECONDS
+                        skip(entry, "gave_up", f"🛑 已失败 {attempts} 次，1 小时后重试（最多自动重试 1 天）: {entry['title']}",
+                             attempts=attempts, error=result.get("error"), retry_deadline=retry_deadline)
                         store.clear_failure(PATHS, entry['id'])
                 # 两个视频之间插空处理 Web 提交的投稿，用户最多等一个视频
                 run_pending_jobs(history)

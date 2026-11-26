@@ -795,17 +795,25 @@ SKIP_REASONS = ("keyword", "exclude", "cutoff", "description_failed", "gave_up")
 # 自动搬运同一个视频最多试几次。失败不写 history 会让它每轮都排在最前面重试、占掉本轮配额，
 # 一个必败的视频就能把整个频道卡住（10-13 起被 OOM 卡了 5 天，RUNBOOK §5.15）。
 MAX_AUTO_ATTEMPTS = 3
-# 达到失败上限后先冷却，之后自动重新尝试。这样避免确定性故障每轮占用配额，
-# 同时确保修复故障后，已经写入 history 的视频不会永久漏掉。
+# 达到失败上限后每小时最多重试一次，自动恢复窗口最长一天，避免错误视频长期占用配额。
 GAVE_UP_RETRY_DELAY_SECONDS = 60 * 60
+GAVE_UP_RETRY_WINDOW_SECONDS = 24 * 60 * 60
+
+
+def gave_up_retry_deadline(event):
+    """返回固定的自动恢复截止时间；兼容没有 retry_deadline 字段的旧事件。"""
+    if not event or event.get("reason") != "gave_up":
+        return None
+    return event.get("retry_deadline") or (event.get("ts") or 0) + GAVE_UP_RETRY_WINDOW_SECONDS
 
 
 def gave_up_retry_ready(event, now=None):
-    """gave_up 是带冷却的自动重试状态，不是永久完成状态。"""
+    """gave_up 在固定恢复窗口内按冷却重试，超过窗口后永久跳过。"""
     if not event or event.get("reason") != "gave_up":
         return False
     now = time.time() if now is None else now
-    return now - (event.get("ts") or 0) >= GAVE_UP_RETRY_DELAY_SECONDS
+    deadline = gave_up_retry_deadline(event)
+    return now >= (event.get("ts") or 0) + GAVE_UP_RETRY_DELAY_SECONDS and now < deadline
 
 
 def record_failure(paths, video_id):

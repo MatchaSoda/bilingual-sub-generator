@@ -390,7 +390,23 @@ class ScanTests(PublishTestCase):
         event = {"reason": "gave_up", "ts": 1000}
         self.assertFalse(store.gave_up_retry_ready(event, now=1000 + store.GAVE_UP_RETRY_DELAY_SECONDS - 1))
         self.assertTrue(store.gave_up_retry_ready(event, now=1000 + store.GAVE_UP_RETRY_DELAY_SECONDS))
+        self.assertFalse(store.gave_up_retry_ready(
+            event, now=1000 + store.GAVE_UP_RETRY_WINDOW_SECONDS))
+        deadline = 1000 + store.GAVE_UP_RETRY_WINDOW_SECONDS
+        renewed = {**event, "ts": deadline - store.GAVE_UP_RETRY_DELAY_SECONDS, "retry_deadline": deadline}
+        self.assertFalse(store.gave_up_retry_ready(renewed, now=deadline))
         self.assertFalse(store.gave_up_retry_ready({"reason": "keyword", "ts": 0}, now=999999))
+
+    def test_expired_gave_up_video_is_not_retried(self):
+        video_id = "aaaaaaaaaaa"
+        history = {video_id}
+        store.append_event(self.paths, "skip", now=1000, reason="gave_up", video_id=video_id,
+                           retry_deadline=2000)
+        with mock.patch.object(mover.time, "time", return_value=2000), \
+                mock.patch.object(mover, "get_video_list", return_value=self.videos()[:1]), \
+                mock.patch.object(mover, "publish_video") as publish:
+            mover.scan_channels(self.config, history, cutoff=None)
+        publish.assert_not_called()
 
     def test_success_resets_the_failure_count(self):
         results = iter([False, True])

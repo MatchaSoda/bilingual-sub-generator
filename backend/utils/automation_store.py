@@ -795,6 +795,17 @@ SKIP_REASONS = ("keyword", "exclude", "cutoff", "description_failed", "gave_up")
 # 自动搬运同一个视频最多试几次。失败不写 history 会让它每轮都排在最前面重试、占掉本轮配额，
 # 一个必败的视频就能把整个频道卡住（10-13 起被 OOM 卡了 5 天，RUNBOOK §5.15）。
 MAX_AUTO_ATTEMPTS = 3
+# 达到失败上限后先冷却，之后自动重新尝试。这样避免确定性故障每轮占用配额，
+# 同时确保修复故障后，已经写入 history 的视频不会永久漏掉。
+GAVE_UP_RETRY_DELAY_SECONDS = 60 * 60
+
+
+def gave_up_retry_ready(event, now=None):
+    """gave_up 是带冷却的自动重试状态，不是永久完成状态。"""
+    if not event or event.get("reason") != "gave_up":
+        return False
+    now = time.time() if now is None else now
+    return now - (event.get("ts") or 0) >= GAVE_UP_RETRY_DELAY_SECONDS
 
 
 def record_failure(paths, video_id):

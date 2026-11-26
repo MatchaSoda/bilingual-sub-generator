@@ -377,6 +377,21 @@ class ScanTests(PublishTestCase):
         self.assertEqual(gave_up[0]["attempts"], store.MAX_AUTO_ATTEMPTS)
         self.assertEqual(store.read_json(self.paths.failures), {})
 
+        # 修复原因并经过冷却后，history 中的旧 gave_up 视频仍会自动恢复处理。
+        with mock.patch.object(store, "gave_up_retry_ready", return_value=True), \
+                mock.patch.object(mover, "get_video_list", return_value=self.videos()[:1]), \
+                mock.patch.object(mover, "publish_video", return_value={"ok": True, "bvid": "BV1WJpN65EEH"}) as publish, \
+                mock.patch.object(mover, "run_pending_jobs"):
+            stats = mover.scan_channels(self.config, history, cutoff=None)
+        publish.assert_called_once()
+        self.assertEqual(stats["uploaded"], 1)
+
+    def test_gave_up_retry_waits_one_hour(self):
+        event = {"reason": "gave_up", "ts": 1000}
+        self.assertFalse(store.gave_up_retry_ready(event, now=1000 + store.GAVE_UP_RETRY_DELAY_SECONDS - 1))
+        self.assertTrue(store.gave_up_retry_ready(event, now=1000 + store.GAVE_UP_RETRY_DELAY_SECONDS))
+        self.assertFalse(store.gave_up_retry_ready({"reason": "keyword", "ts": 0}, now=999999))
+
     def test_success_resets_the_failure_count(self):
         results = iter([False, True])
 

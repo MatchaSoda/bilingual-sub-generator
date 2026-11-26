@@ -945,7 +945,9 @@ def scan_channels(config, history, cutoff):
                 print(f"⏸️ 本轮处理已达上限 ({max_uploads})，停止扫描剩余视频，留到下一轮")
                 break
             if entry['id'] in history:
-                continue
+                last_skip = store.find_skip(PATHS, entry['id'])
+                if not store.gave_up_retry_ready(last_skip):
+                    continue
             stats["new"] += 1
             # Web 投稿队列里已经有这个视频：交给那个任务，这里既不处理也不写 history，免得投两次
             active = store.active_job_for(PATHS, entry['id'])
@@ -1001,8 +1003,8 @@ def scan_channels(config, history, cutoff):
                     stats["failed"] += 1
                     attempts = store.record_failure(PATHS, entry['id'])
                     if attempts >= store.MAX_AUTO_ATTEMPTS:
-                        # 写进 history 不再重试，免得它每轮占掉配额；要补投用 backfill.py 或 Web 投稿
-                        skip(entry, "gave_up", f"🛑 已失败 {attempts} 次，不再自动重试: {entry['title']}",
+                        # history 负责避免每轮重复处理；gave_up 记录到期后会重新进入自动流程。
+                        skip(entry, "gave_up", f"🛑 已失败 {attempts} 次，冷却 1 小时后自动重试: {entry['title']}",
                              attempts=attempts, error=result.get("error"))
                         store.clear_failure(PATHS, entry['id'])
                 # 两个视频之间插空处理 Web 提交的投稿，用户最多等一个视频

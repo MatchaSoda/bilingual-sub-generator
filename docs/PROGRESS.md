@@ -13,7 +13,7 @@
   yt-dlp 官方在 2026.11.23 用 `tv` JS variant 修复（issue #18123）。
 - 代码修复：`media_downloader.py`、setup 向导自检显式指定 `player_js_variant=['tv']`；Dockerfile 独立 yt-dlp 升级层要求 >= 2026.11.23，防止容器重建时带回旧版本（避免改通用 requirements 导致整层语音依赖重新安装）。
 - 一次性容器用 yt-dlp 2026.11.23 + 新源码参数测了 3 个此前失败的视频，均拿到 `399+251 / 1080p`。源码镜像随后已部署到 web/mover；两个容器都报 2026.11.23，Xvfb 正常，mover 部署后扫描 300 条并正常结束。
-- 以前三次失败而放弃的视频已按 mover 规则写进 history（`gave_up`），不会自动重新处理；需要补回时用 Web「制作任务」或 `backfill.py`，不要直接清空整个 history。
+- 以前三次失败而放弃的视频已写进 history（`gave_up`）。现已修复为冷却 1 小时后自动重试，因此修复下载故障后会自行恢复投稿；无需清空 history 或手工补投。
 
 **11-20 凌晨：11-19 16:10 起自动投稿全是 640x360（12 条）。原因是 YouTube 把 mweb 的 https 格式改成了 SABR-only，01:41 已修复并部署**（RUNBOOK §5.3 第六条）。
 - 11-18 23:56 最后一条 1080p（`399+251`）；11-19 16:11 起每条都是 `Some mweb client https formats have been skipped as they are missing a URL ... SABR-only`

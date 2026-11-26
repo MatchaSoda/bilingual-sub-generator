@@ -1,11 +1,19 @@
 # 当前进展 (PROGRESS)
 
 > 每次改动后更新这里。下一个接手的人 / AI 只看这个文件判断现状。
-> 最后更新：2026-11-20
+> 最后更新：2026-11-27
 
 ---
 
 ## 现在的状态
+
+**11-27：自动投稿在 11-25 至 11-26 停了，已查明并修复 yt-dlp 的 YouTube player JS challenge 兼容问题。**
+- mover 一直运行、每 30 分钟扫描 300 条；最后成功投稿 11-24 21:35。后续多个合格候选连续三次失败，表面错误为 `Requested format is not available`。
+- 根因：yt-dlp 2026.10.26 在 YouTube 新 player 的 `main` JS variant 上解 n challenge 时抛 `a.addOnDisposeCallback is not a function`，DASH 格式因此消失；不是 Xvfb / PO Token。
+  yt-dlp 官方在 2026.11.23 用 `tv` JS variant 修复（issue #18123）。
+- 代码修复：`media_downloader.py`、setup 向导自检显式指定 `player_js_variant=['tv']`；Dockerfile 独立 yt-dlp 升级层要求 >= 2026.11.23，防止容器重建时带回旧版本（避免改通用 requirements 导致整层语音依赖重新安装）。
+- 一次性容器用 yt-dlp 2026.11.23 + 新源码参数测了 3 个此前失败的视频，均拿到 `399+251 / 1080p`。源码镜像随后已部署到 web/mover；两个容器都报 2026.11.23，Xvfb 正常，mover 部署后扫描 300 条并正常结束。
+- 以前三次失败而放弃的视频已按 mover 规则写进 history（`gave_up`），不会自动重新处理；需要补回时用 Web「制作任务」或 `backfill.py`，不要直接清空整个 history。
 
 **11-20 凌晨：11-19 16:10 起自动投稿全是 640x360（12 条）。原因是 YouTube 把 mweb 的 https 格式改成了 SABR-only，01:41 已修复并部署**（RUNBOOK §5.3 第六条）。
 - 11-18 23:56 最后一条 1080p（`399+251`）；11-19 16:11 起每条都是 `Some mweb client https formats have been skipped as they are missing a URL ... SABR-only`

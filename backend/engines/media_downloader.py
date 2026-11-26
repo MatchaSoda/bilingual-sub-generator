@@ -35,9 +35,14 @@ class YouTubeMediaDownloader:
             # 'default' = yt-dlp 当前版本自己维护的客户端组合（2026.10.26 带 cookies 时是
             # web_embedded / tv_samsung / web，1080p 来自 tv_samsung），跟着 yt-dlp 升级自动换；
             # mweb 留作兜底。2026-11-19 起 mweb 的 https 格式被 SABR 收走，只写 mweb 会静默掉到 360p。
+            # 显式用 tv JS variant：YouTube 2026-11-23 起的新 player 会让 main variant 的 n challenge 崩溃，
+            # yt-dlp 2026.11.23 起改用 tv 修复；老版还可用 extractor_args 临时指定 tv。
             # 改这行、或往这个 dict 里加 'nocheckcertificate' 之前，先读 docs/RUNBOOK.md §5.3 ——
             # 那里有客户端取舍矩阵，以及为什么这些错法都是静默失败（不报错，只是画质掉到 360p）。
-            'extractor_args': {'youtube': {'player_client': ['default', 'mweb']}},
+            'extractor_args': {'youtube': {
+                'player_client': ['default', 'mweb'],
+                'player_js_variant': ['tv'],
+            }},
         }
 
         # yt-dlp 会把 Set-Cookie 响应写回 cookiefile，YouTube 风控时返回的匿名 Set-Cookie

@@ -382,7 +382,10 @@ def _ytdlp_smoke_test(proxy):
     opts = {
         "quiet": True, "no_warnings": True, "skip_download": True,
         "proxy": proxy, "socket_timeout": 30,
-        "extractor_args": {"youtube": {"player_client": ["default", "mweb"]}},
+        "extractor_args": {"youtube": {
+            "player_client": ["default", "mweb"],
+            "player_js_variant": ["tv"],
+        }},
     }
     if cookies_tmp:
         opts["cookiefile"] = cookies_tmp

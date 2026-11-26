@@ -361,6 +361,16 @@ Xvfb、PO Token、cookies 都正常，只是 YouTube 把 mweb 客户端的 https
 - 处置顺序：在一次性容器里（`docker run --rm -m 1g`，`userdata` 只读挂载）把新版 yt-dlp `pip install --target /tmp/pylib` 装进去、
   `PYTHONPATH=/tmp/pylib` 跑 §6 探针比较客户端，有结论再 `./docker-start.sh update`。不要 `docker exec` 进生产容器装包。
 
+**第七条（2026-11-25，YouTube n challenge 换了 player JS）**：11-25 至 11-26 自动投稿连续失败，错误从 `Requested format is not available` 看起来像客户端 / SABR，
+但真正的根因在前面的 `[jsc:deno]`：`TypeError: a.addOnDisposeCallback is not a function`。YouTube 新 player 的 `main` JS variant 不再能被当前 n challenge solver 解析，
+挑战失败后 `web_embedded`、`mweb` 的格式都缺失，只剩图片；WPC PO Token 和 Xvfb 是正常的。
+
+- 线上当时是 yt-dlp 2026.10.26 + yt-dlp-ejs 0.8.0 + Deno 2.9.7；失败时 player 为 `b485e332`。这是 yt-dlp issue #18123，和“PO Token provider 拿不到 token”不同。
+- yt-dlp 2026.11.23 修复：使用 `tv` JS variant。`media_downloader.py` 和 setup 向导自检都显式设
+  `extractor_args.youtube.player_js_variant = ['tv']`；Dockerfile 的独立 yt-dlp 升级层强制 `>=2026.11.23`，避免容器重建时退回有问题的版本。
+- 已验证：从生产失败队列挑出的 3 个视频，在 yt-dlp 2026.11.23 + `default,mweb` 下都返回 `399+251 / 1080p`。
+- 以后日志若出现 `addOnDisposeCallback`、`n challenge solving failed` 或随后的 `Only images are available`，先看容器 `yt-dlp --version` 是否低于 2026.11.23，并确认 `player_js_variant` 仍是 `tv`。
+
 ### 5.4 B 站投稿失败 `client error (Connect)`
 
 **根因：B 站部分上传节点的 TLS 证书过期了。** 不是网络抖动，也不是代理问题。
@@ -790,7 +800,7 @@ clients = (sys.argv[2] if len(sys.argv) > 2 else 'default,mweb').split(',')   # 
 fd, tmp = tempfile.mkstemp(suffix=".txt"); os.close(fd)
 shutil.copyfile(YT_DLP_COOKIES, tmp)          # 永远用副本，别让 yt-dlp 写回主文件
 cfg = {'format':'bestvideo+bestaudio/best','proxy':HTTP_PROXY,'socket_timeout':30,
-       'extractor_args':{'youtube':{'player_client':clients}},
+       'extractor_args':{'youtube':{'player_client':clients,'player_js_variant':['tv']}},
        'skip_download':True,'quiet':True,'no_warnings':True,'cookiefile':tmp}
 client = lambda f: urllib.parse.parse_qs(urllib.parse.urlparse(f.get('url') or '').query).get('c', ['?'])[0]
 try:
